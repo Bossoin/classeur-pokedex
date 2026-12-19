@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Classeur">
+<title>Le Classeur — mobile · Pokextended</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icones/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icones/icon-192.png">
+<link rel="stylesheet" href="assets/polices/polices.css">
+<link rel="stylesheet" href="css/mobile.css">
+</head>
+<body>
+<header class="top">
+  <img class="logo" src="assets/icones/icon-192.png" alt="">
+  <div class="title">
+    <h1>Le Classeur</h1>
+    <p id="mode-info">Pokédex national</p>
+  </div>
+  <div class="stats">
+    <b id="st-owned">0</b><small>/ 1025</small>
+    <span id="st-pct">0 %</span>
+    <span id="st-value" title="Somme des cotes Cardmarket : indicatif">0 €</span>
+  </div>
+</header>
+
+<section class="gens" id="gens"></section>
+
+<section class="tools">
+  <input id="search" type="search" inputmode="search" enterkeyhint="go" placeholder="Nom ou n° (ex. 25, Pikachu)" autocomplete="off">
+  <div class="seg" id="filter-seg">
+    <button data-filter="all" class="on">Tous</button>
+    <button data-filter="owned">Possédés</button>
+    <button data-filter="missing">Manquants</button>
+  </div>
+</section>
+
+<main>
+  <section id="binder" class="binder-view">
+    <div class="pages" id="pages"></div>
+    <div class="pager">
+      <button id="prev" aria-label="Page précédente">‹</button>
+      <span id="pageno">page 1</span>
+      <button id="next" aria-label="Page suivante">›</button>
+    </div>
+  </section>
+  <section id="grid" class="grid" hidden></section>
+</main>
+
+<nav class="tabbar">
+  <button data-tab="binder" class="on"><i>📒</i>Classeur</button>
+  <button data-tab="grid"><i>▦</i>Grille</button>
+  <button data-tab="hunt"><i>🎯</i>Chasse</button>
+  <button data-tab="menu"><i>⋯</i>Plus</button>
+</nav>
+
+<!-- Fiche d'un Pokémon -->
+<div class="sheet-bg" id="sheet-bg" hidden></div>
+<aside class="sheet" id="sheet" hidden aria-modal="true" role="dialog">
+  <div class="grab" id="sheet-grab"><i></i></div>
+  <button class="close" id="sheet-close" aria-label="Fermer">✕</button>
+  <div id="sheet-body"></div>
+</aside>
+
+<!-- Menu « Plus » -->
+<aside class="sheet small" id="menu" hidden role="dialog">
+  <div class="grab"><i></i></div>
+  <button class="close" data-close="menu" aria-label="Fermer">✕</button>
+  <h3>Format du classeur</h3>
+  <div class="presets" id="presets"></div>
+  <label class="chk"><input type="checkbox" id="fmt-right"> Commencer sur la page de droite</label>
+  <p class="hint" id="fmt-info"></p>
+  <h3>Collection</h3>
+  <button class="row" id="btn-refresh">↻ Mettre à jour les cotes et extensions</button>
+  <button class="row" id="btn-export">⬇ Sauvegarder ma collection (.json)</button>
+  <label class="row">⬆ Restaurer une sauvegarde<input type="file" id="file-import" accept=".json,application/json" hidden></label>
+  <a class="row pc-only" href="a-propos.html">ⓘ À propos, sources et mentions</a>
+  <a class="row pc-only" href="index.html?pc=1">🖥 Version ordinateur</a>
+  <p class="foot">Projet de fan non officiel et gratuit, non affilié à Nintendo, Creatures, GAME FREAK ni The Pokémon Company. Pokémon © leurs propriétaires. Cotes Cardmarket indicatives.</p>
+</aside>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="data/pokedex.js"></script>
+<script src="js/lineart.js"></script>
+<script src="js/mobile.js"></script>
+</body>
+</html>
