@@ -209,3 +209,67 @@ body.sheet-open { overflow: hidden; }
 .nm-row { display: flex; gap: 8px; }
 .nm-row input { flex: 1; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 16px; color: var(--text); }
 .nm-row .btn.primary { flex: none; }
+
+/* =====================================================================
+   Ordinateur et grands écrans (≥ 900 px) : le téléphone n'est pas concerné
+   ===================================================================== */
+@media (min-width: 900px) {
+  body { padding: 0 0 30px; }
+  .top, .gens, .tools, main { max-width: 1400px; margin-left: auto; margin-right: auto; }
+  .top { padding: 18px 28px 10px; gap: 16px; padding-right: 520px; position: relative; }
+  .top .logo { height: 54px; }
+  .title h1 { font-size: 34px; }
+  .title p { font-size: 13px; }
+  .stats { display: flex; gap: 22px; align-items: baseline; }
+  .stats b { font-size: 32px; }
+  .stats span { font-size: 15px; }
+  /* onglets en haut à droite au lieu d'en bas */
+  .tabbar { position: absolute; top: 18px; bottom: auto; left: auto; right: max(28px, calc((100vw - 1400px) / 2 + 28px)); height: 54px; padding: 4px;
+    border: 1px solid var(--line); border-radius: 14px; gap: 2px; }
+  .tabbar button { flex-direction: row; gap: 8px; padding: 0 16px; font-size: 14px; border-radius: 10px; }
+  .tabbar button:hover { background: #ffffff0d; color: var(--text); }
+  .tabbar button.on { background: #ffffff14; }
+  .tabbar i { font-size: 17px; width: 22px; display: inline-block; text-align: center; flex: none; }
+  .gens { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); overflow: visible; padding: 8px 28px; }
+  .gen { width: auto; cursor: pointer; transition: border-color .15s, transform .15s; }
+  .gen:hover { border-color: var(--citron); transform: translateY(-1px); }
+  .tools { flex-direction: row; align-items: center; padding: 8px 28px 14px; }
+  #search { max-width: 460px; padding: 10px 14px; font-size: 15px; }
+  .seg { margin-left: auto; min-width: 360px; }
+  /* classeur ouvert : deux pages côte à côte, taille calée sur la hauteur de l'écran */
+  .binder-view { margin: 0 auto; padding: 22px 22px 8px; border-radius: 26px;
+    max-width: min(calc(100% - 56px), calc(2 * var(--cols, 3) * ((100vh - 390px) / var(--rows, 3)) * 0.716 + 2 * var(--cols, 3) * 6px + 110px));
+    background: repeating-linear-gradient(45deg, #ffffff04 0 2px, transparent 2px 4px), linear-gradient(160deg, #1d1d1f, #111113);
+    box-shadow: 0 30px 60px #000a, inset 0 0 0 1px #ffffff0d; }
+  .page { flex: 0 0 50%; scroll-snap-align: start; padding: 0 8px; }
+  .page:nth-child(odd) .sheetp { box-shadow: inset -14px 0 18px -10px #000, inset 0 0 18px #000, 0 0 0 1px #ffffff0a; }
+  .page:nth-child(even) .sheetp { box-shadow: inset 14px 0 18px -10px #000, inset 0 0 18px #000, 0 0 0 1px #ffffff0a; }
+  .page.blank .sheetp { height: calc(100% - 26px); display: grid; place-items: center; }
+  .blank-msg { min-height: 0; }
+  .slot { cursor: pointer; transition: transform .15s, box-shadow .15s; }
+  .slot:hover { transform: translateY(-3px) scale(1.02); box-shadow: inset 0 0 0 1px #4a4a50, 0 10px 24px #000c; z-index: 2; }
+  .divider .num { font-size: clamp(14px, 1.5vw, 24px); }
+  .divider .name { font-size: clamp(9px, .8vw, 13px); }
+  .divider .types i { font-size: clamp(7px, .6vw, 10px); }
+  .slot.owned .noncard b { font-size: clamp(13px, 1.4vw, 22px); }
+  .slot.owned .noncard small { font-size: clamp(9px, .75vw, 12px); }
+  .pager { gap: 24px; padding-top: 8px; }
+  .pager button:hover:not(:disabled) { color: var(--text); border-color: var(--citron); }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 0 28px 20px; }
+  /* fiche et menu : panneau sur le côté droit */
+  .sheet, .sheet.small { left: auto; right: 0; top: 0; bottom: 0; width: 540px; max-height: none; transform: none; border-radius: 0; border-top: 0;
+    border-left: 1px solid var(--line); padding: 0 24px 30px; animation: side .2s ease; }
+  .grab { visibility: hidden; height: 18px; padding: 0; }
+  @keyframes side { from { transform: translateX(40px); opacity: 0; } }
+  .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cards .c { cursor: pointer; transition: transform .12s; }
+  .cards .c:hover { transform: scale(1.04); }
+  .toast { bottom: 26px; }
+  button, a.row, .chip, .preset { cursor: pointer; }
+}
+@media (min-width: 900px) and (max-width: 1250px) {
+  /* écran moyen : onglets réduits aux icônes */
+  .top { padding-right: 300px; }
+  .tabbar button { font-size: 0; padding: 0 14px; }
+  .tabbar i { font-size: 19px; }
+}

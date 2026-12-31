@@ -251,7 +251,7 @@ const Sync = {
   },
   disconnect() { localStorage.removeItem(SYNC_KEY); this.cfg = null; this.sha = {}; this.conflict = null; this.err = null; this.render(); toast('Sauvegarde GitHub désactivée'); },
   render(busy, error) {
-    if (Store.mode === 'local') $('#mode-info').textContent = this.cfg?.token ? 'Autonome · sauvegardée sur GitHub' : 'Autonome · collection gardée dans ce téléphone';
+    if (Store.mode === 'local') $('#mode-info').textContent = this.cfg?.token ? 'Autonome · sauvegardée sur GitHub' : 'Autonome · collection gardée dans ce navigateur';
     const box = $('#sync-box'); if (!box) return;
     if (Store.mode !== 'local') { box.innerHTML = '<p class="hint">Sur le PC, la collection est déjà enregistrée dans le dossier du Classeur.</p>'; return; }
     if (!this.cfg?.token || busy || error) {
@@ -383,38 +383,56 @@ const lineIO = new IntersectionObserver(entries => {
 const hydrate = root => root.querySelectorAll('img[data-line]:not([src])').forEach(i => lineIO.observe(i));
 
 // ---------- Classeur : une page par écran, on glisse pour tourner ----------
+// sur ordinateur (écran large) : double page comme un vrai classeur ouvert
+const WIDE = matchMedia('(min-width: 900px)');
+const perView = () => WIDE.matches ? 2 : 1;
+const offset = () => WIDE.matches && fmt.startRight ? 1 : 0; // verso de la couverture laissé vide
 function renderBinder() {
   const pp = perPage(), n = pageCount();
-  $('#pages').style.setProperty('--cols', fmt.cols);
-  let html = '';
+  $('#binder').style.setProperty('--cols', fmt.cols);
+  $('#binder').style.setProperty('--rows', fmt.rows);
+  const blank = msg => `<div class="page blank"><div class="sheetp"><div class="blank-msg">${msg}</div></div><div class="pageno-in">&nbsp;</div></div>`;
+  let html = offset() ? blank('<img src="assets/icones/icon-192.png" alt="">Pokédex national') : '';
   for (let k = 0; k < n; k++) {
     const list = DEX.slice(k * pp, k * pp + pp);
     html += `<div class="page" data-k="${k}"><div class="sheetp"><div class="pockets" style="--cols:${fmt.cols}">
       ${Array.from({ length: pp }, (_, i) => slotHTML(list[i])).join('')}</div></div>
       <div class="pageno-in">page ${k + 1} · #${pad(list[0].n)} → #${pad(list[list.length - 1].n)}</div></div>`;
   }
+  if (WIDE.matches && (n + offset()) % 2) html += blank('Fin du classeur');
   $('#pages').innerHTML = html;
   hydrate($('#pages'));
   requestAnimationFrame(() => goPage(state.page, false));
 }
 function goPage(k, smooth = true) {
   state.page = Math.max(0, Math.min(pageCount() - 1, k));
-  const el = $('#pages').children[state.page];
-  if (el) $('#pages').scrollTo({ left: el.offsetLeft - $('#pages').offsetLeft, behavior: smooth ? 'smooth' : 'instant' });
+  let i = state.page + offset();
+  if (WIDE.matches) i -= i % 2;
+  const w = $('#pages').children[0]?.offsetWidth || 0; // toutes les pages ont la même largeur
+  $('#pages').scrollTo({ left: i * w, behavior: smooth ? 'smooth' : 'instant' });
   updatePager();
 }
 function updatePager() {
-  $('#pageno').textContent = `page ${state.page + 1} / ${pageCount()}`;
-  $('#prev').disabled = state.page === 0; $('#next').disabled = state.page >= pageCount() - 1;
+  const n = pageCount();
+  if (WIDE.matches) {
+    let i = state.page + offset(); i -= i % 2;
+    const a = Math.max(1, i - offset() + 1), b = Math.min(n, i - offset() + 2);
+    $('#pageno').textContent = `${a === b ? 'page ' + a : `pages ${a}–${b}`} / ${n}`;
+    $('#prev').disabled = i === 0; $('#next').disabled = i + 2 >= n + offset();
+    return;
+  }
+  $('#pageno').textContent = `page ${state.page + 1} / ${n}`;
+  $('#prev').disabled = state.page === 0; $('#next').disabled = state.page >= n - 1;
 }
 let scrollT;
 $('#pages').addEventListener('scroll', () => {
   clearTimeout(scrollT);
   scrollT = setTimeout(() => {
-    const w = $('#pages').clientWidth;
-    if (w) { state.page = Math.round($('#pages').scrollLeft / w); updatePager(); }
+    const w = $('#pages').children[0]?.offsetWidth;
+    if (w) { state.page = Math.max(0, Math.min(pageCount() - 1, Math.round($('#pages').scrollLeft / w) - offset())); updatePager(); }
   }, 60);
 }, { passive: true });
+WIDE.addEventListener('change', () => renderBinder());
 function goToNumber(n) {
   closeSheets();
   if (state.q) { state.q = ''; $('#search').value = ''; }
@@ -835,8 +853,8 @@ document.addEventListener('click', e => {
   if (t.id === 'tg-goto') return goToNumber(current);
   if (t.id === 'sheet-bg' || t.id === 'sheet-close' || t.dataset.close) return closeSheets();
 });
-$('#prev').onclick = () => goPage(state.page - 1);
-$('#next').onclick = () => goPage(state.page + 1);
+$('#prev').onclick = () => goPage(state.page - perView());
+$('#next').onclick = () => goPage(state.page + perView());
 document.querySelectorAll('#filter-seg button').forEach(b => b.onclick = () => {
   state.filter = b.dataset.filter;
   document.querySelectorAll('#filter-seg button').forEach(x => x.classList.toggle('on', x === b));
@@ -855,11 +873,11 @@ document.addEventListener('input', e => {
   if (e.target.id === 'pick-img') { pick.onlyImg = e.target.checked; renderPicker(); }
 });
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
-  if (e.key === 'Escape') closeSheets();
+  if (e.key === 'Escape') return closeSheets();
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (state.view === 'binder' && $('#sheet').hidden) {
-    if (e.key === 'ArrowLeft') goPage(state.page - 1);
-    if (e.key === 'ArrowRight') goPage(state.page + 1);
+    if (e.key === 'ArrowLeft') goPage(state.page - perView());
+    if (e.key === 'ArrowRight') goPage(state.page + perView());
   }
 });
 $('#btn-refresh').onclick = () => { closeSheets(); refreshAllPrices(); };
@@ -889,7 +907,7 @@ $('#file-import').onchange = async e => {
   col = d.collection || {}; fmt = { ...fmt, ...(d.format || {}) }; prefs = { ...prefs, ...(d.prefs || {}) };
   pick.lang = prefs.lang || 'fr';
   localSaved = d.saved || null;
-  $('#mode-info').textContent = Store.mode === 'server' ? 'Connecté au PC · même collection' : 'Autonome · collection gardée dans ce téléphone';
+  $('#mode-info').textContent = Store.mode === 'server' ? 'Connecté au PC · même collection' : 'Autonome · collection gardée dans ce navigateur';
   if (Store.mode === 'local') document.querySelectorAll('.pc-only').forEach(a => a.hidden = true);
   // appli installable et utilisable hors ligne (seulement en https, donc pas via le PC)
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
