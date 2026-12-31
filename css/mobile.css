@@ -201,3 +201,11 @@ a.cm { display: inline-flex; align-items: center; white-space: nowrap; font-size
 #offline { position: sticky; top: 0; z-index: 45; background: #7a1f16; color: #fff; padding: 10px 14px; font-size: 13.5px; text-align: center; }
 body.sheet-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* prix NM relevé */
+.nm-box { background: #ddf45b0d; border: 1px solid #ddf45b55; border-radius: 12px; padding: 12px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.nm-box .hint { margin: 0; }
+.nm-box > .btn { color: var(--lavande); }
+.nm-row { display: flex; gap: 8px; }
+.nm-row input { flex: 1; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 16px; color: var(--text); }
+.nm-row .btn.primary { flex: none; }

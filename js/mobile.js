@@ -319,6 +319,8 @@ const dropPhoto = n => { const c = col[n]?.card; if (c?.photo) Store.dropPhoto(c
 // Cardmarket
 const CM_LANG = { en: 1, fr: 2, de: 3, es: 4, it: 5, 'zh-cn': 6, ja: 7, pt: 8, ko: 10, 'zh-tw': 11 };
 const cmUrl = (idProduct, lang) => `https://www.cardmarket.com/fr/Pokemon/Products?idProduct=${encodeURIComponent(idProduct)}${CM_LANG[lang] ? '&language=' + CM_LANG[lang] : ''}`;
+// offres Near Mint (ou mieux) dans la langue de la carte, triées du moins cher au plus cher
+const cmNmUrl = (idProduct, lang) => cmUrl(idProduct, lang) + '&minCondition=2&sortBy=price_asc';
 const cmSearch = q => `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(q)}`;
 
 // =====================================================================
@@ -500,6 +502,24 @@ function loadCards(n, refresh) {
   }).catch(() => { delete cardsCache[n]; return { cards: [], err: true }; });
 }
 
+const LANG_FR = { fr: 'français', en: 'anglais', de: 'allemand', es: 'espagnol', it: 'italien', pt: 'portugais', ja: 'japonais', ko: 'coréen', 'zh-tw': 'chinois trad.', 'zh-cn': 'chinois simpl.', id: 'indonésien', th: 'thaï' };
+const priceLabel = (pr, card) => pr?.nm ? `Prix NM relevé (${(card?.lang || 'fr').toUpperCase()})` : pr?.manual ? 'Cote saisie à la main' : 'Tendance Cardmarket, toutes langues (indicative)';
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'nm-form') return;
+  e.preventDefault();
+  const v = new FormData(e.target).get('nm'), c = col[current];
+  if (v === '' || !c) return toast('Indique le prix NM en euros');
+  const prev = c.price?.nm ? c.price.prev : c.price; // on garde la cote automatique pour pouvoir y revenir
+  c.price = { eur: Math.round(+v * 100) / 100, date: new Date().toISOString(), nm: true, prev: prev || null };
+  save(); refreshSlot(current); reopen(); toast(`Prix NM enregistré : ${eur(c.price.eur)}`);
+});
+document.addEventListener('click', e => {
+  if (e.target.id !== 'nm-clear') return;
+  const c = col[current]; if (!c?.price?.nm) return;
+  c.price = c.price.prev || { eur: null, date: new Date().toISOString() };
+  save(); refreshSlot(current); reopen(); toast('Retour à la cote automatique');
+});
+
 let current = null;
 async function openSheet(n) {
   current = n; pick.detail = null; pick.q = '';
@@ -527,8 +547,15 @@ function drawSheet(p) {
     <div><small>Ma carte <i class="lang inline">${esc((card.lang || 'fr').toUpperCase())}</i></small><b>${esc(card.name)}</b>
     <small>${esc(card.setName)} · ${esc(card.localId)}${card.rarity ? ' · ' + esc(card.rarity) : ''}</small>
     ${card.variant ? `<small>Version : ${esc(card.variant)}</small>` : ''}
-    <div class="price">${eur(c.price?.eur)}</div><small>${c.price?.manual ? 'Cote saisie à la main' : 'Tendance Cardmarket (indicative)'}${c.price?.date ? ' · ' + new Date(c.price.date).toLocaleDateString('fr-FR') : ''}</small>
-    <a class="cm-link" target="_blank" rel="noopener" href="${card.cmId ? cmUrl(card.cmId, card.lang || 'fr') : cmSearch(p.en)}">${card.cmId ? 'Voir sur Cardmarket' : 'Chercher sur Cardmarket'} ↗</a></div></div>` : ''}
+    <div class="price">${eur(c.price?.eur)}</div><small>${priceLabel(c.price, card)}${c.price?.date ? ' · ' + new Date(c.price.date).toLocaleDateString('fr-FR') : ''}</small></div></div>
+    <form class="nm-box" id="nm-form">
+      <b>Prix NM ${esc(LANG_FR[card.lang || 'fr'] || '')}</b>
+      <p class="hint">${card.cmId ? 'Ouvre les offres Near Mint dans la langue de ta carte, du moins cher au plus cher, puis note le 1er prix.' : 'Cherche ta carte sur Cardmarket, filtre sur la langue et l\'état NM, puis note le 1er prix.'}</p>
+      <a class="btn" target="_blank" rel="noopener" href="${card.cmId ? cmNmUrl(card.cmId, card.lang || 'fr') : cmSearch(card.name || p.en)}">${card.cmId ? 'Voir les offres NM sur Cardmarket' : 'Chercher sur Cardmarket'} ↗</a>
+      <div class="nm-row"><input name="nm" type="number" inputmode="decimal" step="0.01" min="0" placeholder="1er prix NM (€)" value="${c.price?.nm ? c.price.eur ?? '' : ''}" aria-label="Premier prix NM en euros">
+        <button class="btn primary" type="submit">Enregistrer</button></div>
+      ${c.price?.nm ? `<button type="button" class="vback" id="nm-clear">Effacer le prix NM et revenir à la cote automatique</button>` : ''}
+    </form>` : ''}
   <h3>Quelle carte as-tu ? <small id="cards-count" style="color:var(--muted);font:400 14px Inter,sans-serif;text-transform:none"></small></h3>
   <p class="hint">Choisis la langue, touche ta carte puis sa version (normale, reverse, 1re édition…).</p>
   <div class="cache-bar"><span id="cache-info">…</span><button class="linkbtn" id="pick-update">↻ Mettre à jour</button></div>
@@ -703,7 +730,12 @@ async function updatePokemon(n) {
   let msg = r.err ? 'TCGdex ne répond pas, réessaie plus tard' : r.stale ? 'TCGdex injoignable : rien n\'a changé' : `${DEX[n - 1].fr} : ${r.cards.length} cartes`;
   const card = col[n]?.card;
   if (!r.err && !r.stale && card?.id && !card.manual) {
-    try { const info = await fetchCard(card); col[n].price = info.price; save(); refreshSlot(n); msg += ` · cote ${eur(info.price.eur)}`; } catch {}
+    try {
+      const info = await fetchCard(card);
+      if (col[n].price?.nm) col[n].price.prev = info.price; // le prix NM relevé n'est jamais écrasé
+      else { col[n].price = info.price; msg += ` · cote ${eur(info.price.eur)}`; }
+      save(); refreshSlot(n);
+    } catch {}
   }
   toast(msg);
   if (current === n && !$('#sheet').hidden) openSheet(n);
@@ -714,7 +746,7 @@ async function refreshAllPrices() {
   let i = 0;
   for (const n of ids) {
     toast(`Actualisation des cotes… ${++i}/${ids.length}`);
-    try { const info = await fetchCard(col[n].card); col[n].price = info.price; } catch {}
+    try { const info = await fetchCard(col[n].card); if (col[n].price?.nm) col[n].price.prev = info.price; else col[n].price = info.price; } catch {}
   }
   save(); refresh(); toast(`${ids.length} cotes actualisées`);
 }
