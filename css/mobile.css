@@ -78,6 +78,11 @@ body.binder-mode #filter-seg { display: none; }
 .divider .name { font-size: clamp(8.5px, 2.4vw, 13px); font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .divider .draw { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
 .divider .draw img { max-width: 100%; max-height: 100%; mix-blend-mode: multiply; }
+.divider.col { inset: 3px; background: #fff; border: 3px solid var(--t1); border-radius: 6px; }
+.divider.col .num { color: var(--t1); }
+.divider.col .draw img { mix-blend-mode: normal; }
+.divider .types { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; }
+.divider .types i { font-style: normal; color: #fff; font-size: clamp(6.5px, 1.9vw, 10px); font-weight: 600; padding: 1px 4px; border-radius: 6px; white-space: nowrap; }
 .slot.owned .cardimg { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: cover; border-radius: 5px; }
 .slot.owned .noncard { position: absolute; inset: 4px; border-radius: 5px; background: linear-gradient(160deg, #fff8dc, #ffd76a); color: #111; display: flex; flex-direction: column; padding: 7% 8%; }
 .slot.owned .noncard b { font: 600 clamp(12px, 4vw, 22px)/1 var(--title); }

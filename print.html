@@ -177,6 +177,7 @@ $('#print').onclick = () => window.print();
   try { d = JSON.parse(localStorage.getItem('classeur-mobile-v1') || 'null'); } catch {}
   if (!d) try { const r = await fetch('api/collection', { cache: 'no-store' }); if (r.ok && (r.headers.get('content-type') || '').includes('json')) d = await r.json(); } catch {}
   FMT = { ...FMT, ...(d?.format || {}) }; COL = d?.collection || {};
+  if (!qs.get('style') && d?.prefs?.style) $('#style').value = d.prefs.style;
   PP = FMT.cols * FMT.rows;
   $('#loc-fmt').textContent = `(${FMT.cols}×${FMT.rows})`;
   build();

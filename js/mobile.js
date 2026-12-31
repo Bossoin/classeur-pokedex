@@ -348,16 +348,34 @@ function slotHTML(p) {
       : `<div class="noncard"><b>#${pad(p.n)}</b><img loading="lazy" src="${LineArt.artUrl(p.n)}" alt=""><small>${esc(p.fr)}</small></div>`;
     return `<button class="slot owned" data-n="${p.n}">${inner}<div class="check">✓</div>${c.price?.eur != null ? `<div class="badge">${eur(c.price.eur)}</div>` : ''}</button>`;
   }
+  const st = prefs.style || 'color';
+  if (st === 'color' && window.TYPES) {
+    const ts = TYPES.dex[p.n - 1].map(t => TYPES.names[t]);
+    return `<button class="slot missing" data-n="${p.n}"><div class="divider col" style="--t1:${ts[0][1]}">
+      <div class="num">${pad(p.n)}</div><div class="name">${esc(p.fr)}</div>
+      <div class="draw"><img loading="lazy" src="${LineArt.artUrl(p.n)}" alt=""></div>
+      <div class="types">${ts.map(([nm, c]) => `<i style="background:${c}">${nm}</i>`).join('')}</div></div></button>`;
+  }
   return `<button class="slot missing" data-n="${p.n}"><div class="divider">
     <div class="num">${pad(p.n)}</div><div class="name">${esc(p.fr)}</div>
-    <div class="draw"><img data-line="${p.n}" alt=""></div></div></button>`;
+    <div class="draw"><img data-line="${p.n}" data-style="${st === 'gray' ? 'gray' : 'line'}" alt=""></div></div></button>`;
 }
+// style des intercalaires du classeur (même choix que la page à imprimer)
+const ART_STYLES = [['color', 'Couleur officielle'], ['line', 'Dessin au trait'], ['gray', 'Niveaux de gris']];
+function renderArtStyle() {
+  const cur = prefs.style || 'color';
+  $('#art-styles').innerHTML = ART_STYLES.map(([v, l]) => `<button class="chip ${v === cur ? 'on' : ''}" data-art="${v}">${l}</button>`).join('');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-art]'); if (!b) return;
+  prefs.style = b.dataset.art; save(); renderArtStyle(); renderBinder(); if (state.view === 'grid') renderGrid();
+});
 
 // dessin noir & blanc chargé quand l'emplacement devient visible
 const lineIO = new IntersectionObserver(entries => {
   for (const e of entries) if (e.isIntersecting) {
     const img = e.target; lineIO.unobserve(img);
-    LineArt.get(+img.dataset.line, 200).then(src => img.src = src).catch(() => {});
+    LineArt.get(+img.dataset.line, 200, img.dataset.style || 'line').then(src => img.src = src).catch(() => {});
   }
 }, { rootMargin: '200px' });
 const hydrate = root => root.querySelectorAll('img[data-line]:not([src])').forEach(i => lineIO.observe(i));
@@ -764,7 +782,7 @@ document.addEventListener('click', e => {
   if (tab) {
     const v = tab.dataset.tab;
     if (v === 'hunt') return hunt();
-    if (v === 'menu') { renderFormat(); Sync.render(); return showSheet('#menu'); }
+    if (v === 'menu') { renderFormat(); renderArtStyle(); Sync.render(); return showSheet('#menu'); }
     return setView(v);
   }
   const slot = t.closest('.slot[data-n]');
