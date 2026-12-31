@@ -47,6 +47,17 @@
   body.showloc .cell .foot .loc { display: inline; }
   body.showloc .cell .foot .reg { display: none; }
 
+
+  /* Style « Couleur officielle » : illustration en couleur, liseré de la couleur du type */
+  .cell.col { padding: 0; }
+  .cell.col .c { position: absolute; inset: 1.5mm; padding: 3.5mm; background: #fff; border: 2.2mm solid var(--t1); border-radius: 3mm; display: flex; flex-direction: column; }
+  .cell.col .head { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
+  .cell.col .num { color: var(--t1); }
+  .cell.col .types { display: flex; gap: 1.2mm; flex-wrap: wrap; justify-content: flex-end; }
+  .cell.col .t { font-size: 6.5pt; font-weight: 600; padding: .5mm 2mm; border-radius: 3mm; color: #fff; white-space: nowrap; }
+  .cell.col .name { font-size: 10.5pt; font-weight: 700; margin-top: .5mm; }
+  .cell.col .foot { border-top: 0; padding-top: 0; color: #555; }
+
   @page { size: A4 portrait; margin: 0; }
   @media print {
     body { background: #fff; }
@@ -66,7 +77,7 @@
   <label>Du n°<input type="number" inputmode="numeric" id="from" min="1" max="1025" value="1"></label>
   <label>au n°<input type="number" inputmode="numeric" id="to" min="1" max="1025" value="18"></label>
   <label class="wide">Style
-    <select id="style"><option value="line">Dessin au trait</option><option value="gray">Niveaux de gris</option></select>
+    <select id="style"><option value="color">Couleur officielle</option><option value="line">Dessin au trait</option><option value="gray">Niveaux de gris</option></select>
   </label>
   <label class="chk"><input type="checkbox" id="cut" checked> Traits de coupe</label>
   <label class="chk"><input type="checkbox" id="missing"> Manquants seulement</label>
@@ -79,6 +90,7 @@
 <div id="sheets"></div>
 
 <script src="data/pokedex.js"></script>
+<script src="data/types.js"></script>
 <script src="js/lineart.js"></script>
 <script>
 {
@@ -117,6 +129,15 @@ async function build() {
     Array.from({ length: 9 }, (_, k) => {
       const p = s[k];
       if (!p) return `<div class="cell blank"></div>`;
+      if (style === 'color') {
+        const ts = window.TYPES.dex[p.n - 1].map(t => window.TYPES.names[t]);
+        return `<div class="cell col" style="--t1:${ts[0][1]}"><div class="c">
+          <div class="head"><span class="num">${pad(p.n)}</span><span class="types">${ts.map(([nm, c]) => `<span class="t" style="background:${c}">${nm}</span>`).join('')}</span></div>
+          <div class="name">${p.fr}</div>
+          <div class="draw"><img data-n="${p.n}" alt=""></div>
+          <div class="foot"><span>${p.en}</span><span class="reg">${REG[p.g - 1]} · Gén. ${ROMAN[p.g - 1]}</span><span class="loc">${where(p.n)}</span></div>
+        </div></div>`;
+      }
       return `<div class="cell">
         <div class="head"><span class="num">${pad(p.n)}</span><span class="gen">Gén. ${ROMAN[p.g - 1]}</span></div>
         <div class="name">${p.fr}</div>
@@ -132,7 +153,8 @@ async function build() {
     ? `${list.length} intercalaires · ${sheets.length} page(s) A4 · dessins ${done}/${imgs.length}${imgs.length > 200 ? ' (beaucoup de dessins : ça peut prendre une minute)' : ''}`
     : 'Aucun Pokémon dans cette sélection.';
   upd();
-  await Promise.all(imgs.map(img => LineArt.get(+img.dataset.n, 360, style)
+  const srcOf = n => style === 'color' ? Promise.resolve(LineArt.artUrl(n)) : LineArt.get(n, 360, style);
+  await Promise.all(imgs.map(img => srcOf(+img.dataset.n)
     .then(src => new Promise(r => { img.onload = r; img.onerror = r; img.src = src; }))
     .catch(() => {}).finally(() => { if (my === token) { done++; upd(); } })));
   if (my !== token) return;

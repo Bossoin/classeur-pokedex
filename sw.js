@@ -2,7 +2,7 @@
 // Fichiers de l'appli : réseau d'abord, copie locale si hors ligne.
 // Images (illustrations, cartes) : copie locale d'abord, réseau sinon.
 const APP = 'classeur-app-v1', IMG = 'classeur-img-v1';
-const FILES = ['./', 'index.html', 'print.html', 'css/mobile.css', 'js/mobile.js', 'js/lineart.js', 'data/pokedex.js', 'manifest.webmanifest',
+const FILES = ['./', 'index.html', 'print.html', 'css/mobile.css', 'js/mobile.js', 'js/lineart.js', 'data/pokedex.js', 'data/types.js', 'manifest.webmanifest',
   'assets/polices/polices.css', 'assets/icones/icon-192.png', 'assets/icones/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(APP).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => {}))))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
