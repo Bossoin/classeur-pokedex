@@ -203,7 +203,7 @@ const Sync = {
   // remplace la collection du téléphone par celle de GitHub (photos comprises)
   async applyRemote(doc) {
     col = doc.collection || {}; fmt = { ...fmt, ...(doc.format || {}) }; prefs = { ...prefs, ...(doc.prefs || {}) };
-    localSaved = doc.saved || null;
+    localSaved = doc.saved || null; applyFade();
     await Store.save({ collection: col, format: fmt, prefs, saved: localSaved });
     for (const c of Object.values(col)) if (c.card?.photo && !Store.photoUrls.has(c.card.id)) {
       try { const b = await this.api(`/contents/photos/${encodeURIComponent(c.card.id)}.jpg`, {}, true); if (b) await Store.putPhoto(c.card.id, b, true); } catch {}
@@ -364,7 +364,15 @@ function slotHTML(p) {
 }
 // style des intercalaires du classeur (même choix que la page à imprimer)
 const ART_STYLES = [['color', 'Couleur officielle'], ['line', 'Dessin au trait'], ['gray', 'Niveaux de gris']];
+// transparence des intercalaires des Pokémon manquants (0 à 99 %)
+const fadeOf = () => Number.isFinite(+prefs.fade) ? Math.max(0, Math.min(99, +prefs.fade)) : 50;
+function applyFade() {
+  document.body.style.setProperty('--fade', fadeOf() / 100);
+  const r = $('#fade'); if (r) { r.value = fadeOf(); $('#fade-val').textContent = fadeOf() + ' %'; }
+}
+document.addEventListener('input', e => { if (e.target.id === 'fade') { prefs.fade = +e.target.value; applyFade(); save(); } });
 function renderArtStyle() {
+  applyFade();
   const cur = prefs.style || 'color';
   $('#art-styles').innerHTML = ART_STYLES.map(([v, l]) => `<button class="chip ${v === cur ? 'on' : ''}" data-art="${v}">${l}</button>`).join('');
 }
@@ -912,6 +920,7 @@ $('#file-import').onchange = async e => {
   // appli installable et utilisable hors ligne (seulement en https, donc pas via le PC)
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   document.body.classList.add('binder-mode');
+  applyFade();
   renderStats(); renderBinder(); updatePager();
   Sync.load(); Sync.render();
   if (Sync.on) Sync.reconcile(false).catch(e => Sync.fail(e));

@@ -273,3 +273,9 @@ body.sheet-open { overflow: hidden; }
   .tabbar button { font-size: 0; padding: 0 14px; }
   .tabbar i { font-size: 19px; }
 }
+
+/* Pokémon manquants atténués (réglage « Transparence » du menu) */
+.slot.missing .divider { opacity: calc(1 - var(--fade, .5)); transition: opacity .15s; }
+.fade-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; font-size: 14px; margin: 10px 0 4px; }
+.fade-row b { color: var(--citron); font-family: var(--title); font-size: 16px; }
+.fade-row input { flex-basis: 100%; accent-color: var(--citron); height: 32px; }
