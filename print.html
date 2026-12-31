@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161f">
+<title>Intercalaires à imprimer — Pokédex National</title>
+<link rel="stylesheet" href="assets/polices/polices.css">
+<style>
+  :root { --cut: #bbb; font-family: 'Inter', system-ui, sans-serif; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { overflow-x: clip; }
+  body { margin: 0; background: #2a2d38; }
+  .panel { position: sticky; top: 0; z-index: 5; background: #14161f; color: #eef0f6; padding: 12px 14px 14px; border-bottom: 1px solid #2c3142;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .panel .top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+  .panel a { color: #9DACFF; text-decoration: none; font-size: 15px; padding: 6px 0; }
+  .panel h1 { margin: 0; font: 600 22px 'Barlow Condensed', Impact, sans-serif; text-transform: uppercase; color: #DDF45B; letter-spacing: .4px; }
+  .panel label { font-size: 13px; color: #9aa1b5; display: flex; flex-direction: column; gap: 4px; }
+  .panel label.chk { flex-direction: row; align-items: center; gap: 8px; color: #eef0f6; font-size: 14px; min-height: 36px; }
+  .panel .chk input { width: 20px; height: 20px; accent-color: #DDF45B; }
+  .panel .wide { grid-column: 1 / -1; }
+  .panel select, .panel input[type=number] { background: #1c1f2b; color: #eef0f6; border: 1px solid #2c3142; border-radius: 10px; padding: 10px; font: inherit; font-size: 16px; width: 100%; }
+  .panel button { grid-column: 1 / -1; background: #DDF45B; color: #5A67C8; border: 0; border-radius: 12px; padding: 13px 16px; min-height: 48px;
+    font: 600 18px 'Barlow Condensed', Impact, sans-serif; text-transform: uppercase; letter-spacing: .4px; }
+  .panel button:disabled { opacity: .5; }
+  #status { grid-column: 1 / -1; font-size: 13px; color: #9aa1b5; margin: 0; }
+  .perso { grid-column: 1 / -1; font-size: 12px; color: #9aa1b5; margin: 0; }
+  .help { grid-column: 1 / -1; font-size: 12.5px; color: #c9cde0; margin: 0; background: #ffffff0a; border-radius: 10px; padding: 8px 10px; }
+  @media (min-width: 900px) { .panel { grid-template-columns: repeat(6, auto); align-items: end; } }
+
+  /* Feuille A4 : 3 × 3 intercalaires au format carte (63 × 88 mm) */
+  #sheets { padding: 12px 0 30px; }
+  .sheet { width: 210mm; height: 297mm; background: #fff; margin: 0 auto 14px; position: relative; box-shadow: 0 10px 40px #0007;
+    display: grid; grid-template-columns: repeat(3, 63mm); grid-template-rows: repeat(3, 88mm); justify-content: center; align-content: center; }
+  .cell { position: relative; outline: .2mm dashed var(--cut); outline-offset: -.1mm; padding: 4mm; display: flex; flex-direction: column; color: #000; overflow: hidden; }
+  body.nocut .cell { outline: none; }
+  .cell .head { display: flex; justify-content: space-between; align-items: baseline; }
+  .cell .num { font-family: 'Barlow Condensed', Impact, sans-serif; font-weight: 600; font-size: 22pt; line-height: 1; }
+  .cell .gen { font-size: 7pt; border: .3mm solid #000; border-radius: 2mm; padding: .3mm 1.5mm; }
+  .cell .name { font-size: 10pt; font-weight: 600; margin-top: 1mm; }
+  .cell .draw { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .cell .draw img { max-width: 100%; max-height: 100%; }
+  .cell .foot { border-top: .3mm solid #000; padding-top: 1mm; font-size: 6.5pt; display: flex; justify-content: space-between; color: #333; }
+  .cell.blank { outline: none; }
+  .cell .foot .loc { display: none; }
+  body.showloc .cell .foot .loc { display: inline; }
+  body.showloc .cell .foot .reg { display: none; }
+
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .panel { display: none; }
+    #sheets { padding: 0; }
+    .sheet { margin: 0; box-shadow: none; zoom: 1 !important; page-break-after: always; break-after: page; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="top"><a href="./">← Classeur</a><h1>Intercalaires</h1></div>
+  <label class="wide">Génération
+    <select id="gen"><option value="0">Toutes (1 → 1025)</option></select>
+  </label>
+  <label>Du n°<input type="number" inputmode="numeric" id="from" min="1" max="1025" value="1"></label>
+  <label>au n°<input type="number" inputmode="numeric" id="to" min="1" max="1025" value="18"></label>
+  <label class="wide">Style
+    <select id="style"><option value="line">Dessin au trait</option><option value="gray">Niveaux de gris</option></select>
+  </label>
+  <label class="chk"><input type="checkbox" id="cut" checked> Traits de coupe</label>
+  <label class="chk"><input type="checkbox" id="missing"> Manquants seulement</label>
+  <label class="chk wide"><input type="checkbox" id="loc" checked> Emplacement dans le classeur <span id="loc-fmt"></span></label>
+  <p id="status"></p>
+  <button id="print" disabled>Imprimer / Enregistrer en PDF</button>
+  <p class="help">Sur le téléphone : touche le bouton, puis choisis « Enregistrer au format PDF » comme imprimante (format A4, marges « Aucune »).</p>
+  <p class="perso">Intercalaires pour ton usage personnel : merci de ne pas les vendre ni les diffuser.</p>
+</div>
+<div id="sheets"></div>
+
+<script src="data/pokedex.js"></script>
+<script src="js/lineart.js"></script>
+<script>
+{
+const DEX = window.POKEDEX;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+const REG = ['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unys', 'Kalos', 'Alola', 'Galar', 'Paldea'];
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(4, '0');
+// même format et même collection que le classeur (téléphone, ou PC via le serveur)
+let FMT = { cols: 3, rows: 3 }, PP = 9, COL = {};
+const where = n => { const i = n - 1, page = Math.floor(i / PP) + 1, k = i % PP; return `p. ${page} · rang ${Math.floor(k / FMT.cols) + 1} · col. ${k % FMT.cols + 1}`; };
+
+ROMAN.forEach((r, i) => {
+  const l = DEX.filter(p => p.g === i + 1);
+  $('#gen').insertAdjacentHTML('beforeend', `<option value="${i + 1}">Gén. ${r} — ${REG[i]} (${l[0].n} → ${l[l.length - 1].n})</option>`);
+});
+const qs = new URLSearchParams(location.search);
+if (qs.get('from')) $('#from').value = qs.get('from');
+if (qs.get('to')) $('#to').value = qs.get('to');
+if (qs.get('style')) $('#style').value = qs.get('style');
+
+// aperçu : la feuille A4 est réduite pour tenir dans la largeur de l'écran (l'impression reste à 100 %)
+const A4 = 210 / 25.4 * 96;
+function fit() { const w = Math.min(innerWidth, document.documentElement.clientWidth, screen.width || innerWidth); const z = Math.min(1, (w - 16) / A4); document.querySelectorAll('.sheet').forEach(s => s.style.zoom = z); }
+addEventListener('resize', fit);
+
+let token = 0;
+async function build() {
+  const my = ++token;
+  const from = Math.max(1, +$('#from').value || 1), to = Math.min(1025, +$('#to').value || 1025);
+  const style = $('#style').value;
+  const list = DEX.slice(from - 1, to).filter(p => !$('#missing').checked || !COL[p.n]?.owned);
+  const sheets = [];
+  for (let i = 0; i < list.length; i += 9) sheets.push(list.slice(i, i + 9));
+  $('#sheets').innerHTML = sheets.map(s => `<section class="sheet">${
+    Array.from({ length: 9 }, (_, k) => {
+      const p = s[k];
+      if (!p) return `<div class="cell blank"></div>`;
+      return `<div class="cell">
+        <div class="head"><span class="num">${pad(p.n)}</span><span class="gen">Gén. ${ROMAN[p.g - 1]}</span></div>
+        <div class="name">${p.fr}</div>
+        <div class="draw"><img data-n="${p.n}" alt=""></div>
+        <div class="foot"><span>${p.en}</span><span class="reg">${REG[p.g - 1]}</span><span class="loc">${where(p.n)}</span></div>
+      </div>`;
+    }).join('')}</section>`).join('');
+  fit();
+  $('#print').disabled = true;
+  const imgs = [...document.querySelectorAll('.draw img')];
+  let done = 0;
+  const upd = () => $('#status').textContent = list.length
+    ? `${list.length} intercalaires · ${sheets.length} page(s) A4 · dessins ${done}/${imgs.length}${imgs.length > 200 ? ' (beaucoup de dessins : ça peut prendre une minute)' : ''}`
+    : 'Aucun Pokémon dans cette sélection.';
+  upd();
+  await Promise.all(imgs.map(img => LineArt.get(+img.dataset.n, 360, style)
+    .then(src => new Promise(r => { img.onload = r; img.onerror = r; img.src = src; }))
+    .catch(() => {}).finally(() => { if (my === token) { done++; upd(); } })));
+  if (my !== token) return;
+  $('#print').disabled = !list.length;
+}
+
+$('#gen').onchange = () => {
+  const g = +$('#gen').value;
+  const l = g ? DEX.filter(p => p.g === g) : DEX;
+  $('#from').value = l[0].n; $('#to').value = l[l.length - 1].n; build();
+};
+['from', 'to', 'style', 'missing'].forEach(id => $('#' + id).onchange = build);
+$('#cut').onchange = () => document.body.classList.toggle('nocut', !$('#cut').checked);
+const syncLoc = () => document.body.classList.toggle('showloc', $('#loc').checked);
+$('#loc').onchange = syncLoc; syncLoc();
+$('#print').onclick = () => window.print();
+
+(async () => {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem('classeur-mobile-v1') || 'null'); } catch {}
+  if (!d) try { const r = await fetch('api/collection', { cache: 'no-store' }); if (r.ok && (r.headers.get('content-type') || '').includes('json')) d = await r.json(); } catch {}
+  FMT = { ...FMT, ...(d?.format || {}) }; COL = d?.collection || {};
+  PP = FMT.cols * FMT.rows;
+  $('#loc-fmt').textContent = `(${FMT.cols}×${FMT.rows})`;
+  build();
+})();
+}
+</script>
+</body>
+</html>
