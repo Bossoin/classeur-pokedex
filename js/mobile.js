@@ -251,7 +251,6 @@ const Sync = {
   },
   disconnect() { localStorage.removeItem(SYNC_KEY); this.cfg = null; this.sha = {}; this.conflict = null; this.err = null; this.render(); toast('Sauvegarde GitHub désactivée'); },
   render(busy, error) {
-    if (Store.mode === 'local') $('#mode-info').textContent = this.cfg?.token ? 'Autonome · sauvegardée sur GitHub' : 'Autonome · collection gardée dans ce navigateur';
     const box = $('#sync-box'); if (!box) return;
     if (Store.mode !== 'local') { box.innerHTML = '<p class="hint">Sur le PC, la collection est déjà enregistrée dans le dossier du Classeur.</p>'; return; }
     if (!this.cfg?.token || busy || error) {
@@ -915,7 +914,7 @@ $('#file-import').onchange = async e => {
   col = d.collection || {}; fmt = { ...fmt, ...(d.format || {}) }; prefs = { ...prefs, ...(d.prefs || {}) };
   pick.lang = prefs.lang || 'fr';
   localSaved = d.saved || null;
-  $('#mode-info').textContent = Store.mode === 'server' ? 'Connecté au PC · même collection' : 'Autonome · collection gardée dans ce navigateur';
+  $('#mode-info').textContent = 'Pokédex National';
   if (Store.mode === 'local') document.querySelectorAll('.pc-only').forEach(a => a.hidden = true);
   // appli installable et utilisable hors ligne (seulement en https, donc pas via le PC)
   // Une nouvelle version publiée est chargée au prochain lancement de l'appli, sans rien vider à la main.
