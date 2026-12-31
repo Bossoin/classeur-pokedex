@@ -96,20 +96,21 @@ const Store = {
     if (!card?.photo) return null;
     return this.mode === 'server' ? `photos/${encodeURIComponent(card.id)}.jpg?v=${card.photoV || 0}` : this.photoUrls.get(card.id) || null;
   },
-  async putPhoto(id, blob) {
+  async putPhoto(id, blob, fromSync) {
     if (this.mode === 'server') {
       const r = await fetch(`api/photo/${id}`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
       if (!r.ok) throw new Error(r.status);
       return;
     }
     await kv.set('photo:' + id, blob);
+    if (!fromSync) Sync.pushPhoto(id, blob);
     const old = this.photoUrls.get(id); if (old) URL.revokeObjectURL(old);
     this.photoUrls.set(id, URL.createObjectURL(blob));
   },
   dropPhoto(id) {
     if (this.mode === 'server') return fetch(`api/photo/${id}`, { method: 'DELETE' }).catch(() => {});
     const old = this.photoUrls.get(id); if (old) URL.revokeObjectURL(old);
-    this.photoUrls.delete(id); return kv.del('photo:' + id);
+    this.photoUrls.delete(id); Sync.dropPhoto(id); return kv.del('photo:' + id);
   },
   // ----- données TCGdex (même format que le cache du serveur) -----
   sets(refresh) {
@@ -142,12 +143,164 @@ async function localBundle(key, langs, pathFor, refresh) {
   return doc;
 }
 
+// =====================================================================
+// Sauvegarde automatique sur GitHub (dépôt PRIVÉ, à toi)
+// La clé d'accès reste dans ce téléphone : elle n'est jamais dans le code ni sur le site.
+// Fichiers dans le dépôt : collection.json + photos/<id>.jpg
+// =====================================================================
+const SYNC_KEY = 'classeur-github';
+const b64utf8 = s => { const u = new TextEncoder().encode(s); let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(t); };
+const utf8b64 = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0)));
+const blob64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+const Sync = {
+  cfg: null, sha: {}, busy: Promise.resolve(), pending: null, conflict: null,
+  load() { try { this.cfg = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); } catch { this.cfg = null; } },
+  get on() { return Store.mode === 'local' && !!this.cfg?.token; },
+  async api(path, opts = {}, raw) {
+    const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(this.cfg.owner)}/${encodeURIComponent(this.cfg.repo)}${path}`, {
+      ...opts, cache: 'no-store',
+      headers: { Authorization: `Bearer ${this.cfg.token}`, Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+    });
+    if (r.status === 404) return null;
+    if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+    return raw ? r.blob() : r.json();
+  },
+  async getFile(p) { const f = await this.api(`/contents/${p}`); if (f) this.sha[p] = f.sha; else delete this.sha[p]; return f; },
+  async putFile(p, content, message) {
+    for (let i = 0; i < 2; i++) {
+      if (!(p in this.sha)) await this.getFile(p);
+      try {
+        const r = await this.api(`/contents/${p}`, { method: 'PUT', body: JSON.stringify({ message, content, sha: this.sha[p] }) });
+        this.sha[p] = r.content.sha; return;
+      } catch (e) { if (i || ![409, 422].includes(e.status)) throw e; delete this.sha[p]; } // sha périmé : on relit et on réessaie
+    }
+  },
+  async delFile(p) {
+    if (!(p in this.sha)) await this.getFile(p);
+    if (!this.sha[p]) return;
+    await this.api(`/contents/${p}`, { method: 'DELETE', body: JSON.stringify({ message: 'Photo retirée', sha: this.sha[p] }) }).catch(() => {});
+    delete this.sha[p];
+  },
+  // file d'attente : une opération GitHub à la fois
+  run(fn) { this.busy = this.busy.then(fn).then(() => this.ok(), e => this.fail(e)); return this.busy; },
+  ok() { localStorage.setItem(SYNC_KEY + '-last', new Date().toISOString()); this.render(); },
+  fail(e) {
+    this.err = e.status === 401 ? 'Clé refusée ou expirée : recrée une clé et reconnecte-toi.'
+      : e.status === 403 ? 'La clé n\'a pas le droit d\'écrire dans ce dépôt (Contents : Read and write).'
+      : 'GitHub injoignable : la sauvegarde sera refaite au prochain changement.';
+    this.render();
+  },
+  pushCollection(doc) {
+    if (!this.on || this.conflict) return;
+    clearTimeout(this.pending);
+    this.pending = setTimeout(() => this.run(async () => {
+      this.err = null;
+      await this.putFile('collection.json', b64utf8(JSON.stringify(doc, null, 1)), `Collection : ${Object.keys(doc.collection).length} Pokémon`);
+    }), 1500);
+  },
+  pushPhoto(id, blob) { if (this.on) this.run(async () => this.putFile(`photos/${id}.jpg`, await blob64(blob), 'Photo de carte')); },
+  dropPhoto(id) { if (this.on) this.run(() => this.delFile(`photos/${id}.jpg`)); },
+  // remplace la collection du téléphone par celle de GitHub (photos comprises)
+  async applyRemote(doc) {
+    col = doc.collection || {}; fmt = { ...fmt, ...(doc.format || {}) }; prefs = { ...prefs, ...(doc.prefs || {}) };
+    localSaved = doc.saved || null;
+    await Store.save({ collection: col, format: fmt, prefs, saved: localSaved });
+    for (const c of Object.values(col)) if (c.card?.photo && !Store.photoUrls.has(c.card.id)) {
+      try { const b = await this.api(`/contents/photos/${encodeURIComponent(c.card.id)}.jpg`, {}, true); if (b) await Store.putPhoto(c.card.id, b, true); } catch {}
+    }
+    refresh();
+  },
+  async pushAll() {
+    await this.putFile('collection.json', b64utf8(JSON.stringify(currentDoc(), null, 1)), 'Première sauvegarde du téléphone');
+    for (const c of Object.values(col)) if (c.card?.photo) {
+      const b = await kv.get('photo:' + c.card.id);
+      if (b) await this.putFile(`photos/${c.card.id}.jpg`, await blob64(b), 'Photo de carte');
+    }
+  },
+  async connect(owner, repo, token) {
+    this.cfg = { owner: owner.trim(), repo: repo.trim(), token: token.trim() }; this.sha = {}; this.err = null; this.conflict = null;
+    this.render('Connexion…');
+    try {
+      const info = await this.api('');
+      if (!info) throw Object.assign(new Error(), { status: 404 });
+      if (!info.private) { this.cfg = null; return this.render(null, 'Ce dépôt est public : tout le monde verrait ta collection. Choisis un dépôt privé.'); }
+      localStorage.setItem(SYNC_KEY, JSON.stringify(this.cfg));
+      await this.reconcile(true);
+    } catch (e) {
+      this.cfg = null;
+      this.render(null, e.status === 404 ? 'Dépôt introuvable : vérifie le nom du compte, du dépôt, et que la clé y a accès.'
+        : e.status === 401 ? 'Clé refusée : vérifie que tu l\'as copiée en entier.' : 'Connexion impossible (' + (e.message || 'réseau') + ').');
+    }
+  },
+  // compare le téléphone et GitHub au démarrage ou à la connexion
+  async reconcile(first) {
+    const f = await this.getFile('collection.json');
+    const remote = f ? JSON.parse(utf8b64(f.content)) : null;
+    const nLocal = Object.keys(col).length, nRemote = Object.keys(remote?.collection || {}).length;
+    if (!remote) { await this.run(() => this.pushAll()); return toast('Collection sauvegardée sur GitHub'); }
+    if (!nLocal) { await this.applyRemote(remote); this.ok(); return toast(`Collection récupérée depuis GitHub : ${nRemote} Pokémon`); }
+    if (remote.saved && remote.saved === localSaved) return this.ok();
+    if (!first && remote.saved && localSaved && remote.saved > localSaved) { await this.applyRemote(remote); this.ok(); return toast('Collection mise à jour depuis GitHub'); }
+    if (!first && remote.saved && localSaved && remote.saved < localSaved) return this.pushCollection(currentDoc());
+    this.conflict = { remote, nLocal, nRemote }; this.render();
+  },
+  async choose(useRemote) {
+    const { remote } = this.conflict; this.conflict = null;
+    if (useRemote) { await this.applyRemote(remote); this.ok(); toast('Collection de GitHub reprise'); }
+    else { await this.run(() => this.pushAll()); toast('Collection du téléphone envoyée sur GitHub'); }
+  },
+  disconnect() { localStorage.removeItem(SYNC_KEY); this.cfg = null; this.sha = {}; this.conflict = null; this.err = null; this.render(); toast('Sauvegarde GitHub désactivée'); },
+  render(busy, error) {
+    if (Store.mode === 'local') $('#mode-info').textContent = this.cfg?.token ? 'Autonome · sauvegardée sur GitHub' : 'Autonome · collection gardée dans ce téléphone';
+    const box = $('#sync-box'); if (!box) return;
+    if (Store.mode !== 'local') { box.innerHTML = '<p class="hint">Sur le PC, la collection est déjà enregistrée dans le dossier du Classeur.</p>'; return; }
+    if (!this.cfg?.token || busy || error) {
+      const c = this.cfg || {};
+      box.innerHTML = `<p class="hint">Ta collection et tes photos sont copiées automatiquement dans un dépôt GitHub <b>privé</b> à toi. Sur un nouveau téléphone, reconnecte-toi ici pour tout retrouver.</p>
+        <form class="manual" id="sync-form">
+          <div class="mgrid">
+            <label>Compte GitHub<input name="owner" value="${esc(c.owner || 'Bossoin')}" autocomplete="off" autocapitalize="off" required></label>
+            <label>Dépôt privé<input name="repo" value="${esc(c.repo || 'classeur-pokedex-donnees')}" autocomplete="off" autocapitalize="off" required></label>
+          </div>
+          <label>Clé d'accès (commence par github_pat_)<input name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+          ${error ? `<p class="hint warn">${esc(error)}</p>` : ''}
+          <div class="mact" style="margin-top:12px"><button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : 'Connecter'}</button></div>
+          <p class="hint" style="margin-top:10px">Pas encore de clé ? <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--lavande)">Créer une clé sur GitHub ↗</a> : accès à ce dépôt seulement, permission « Contents : Read and write ».</p>
+        </form>`;
+      return;
+    }
+    const last = localStorage.getItem(SYNC_KEY + '-last');
+    box.innerHTML = this.conflict ? `<p class="hint warn">Le téléphone et GitHub ont chacun une collection différente. Laquelle garder ?</p>
+        <button class="row" id="sync-remote">⬇ Reprendre celle de GitHub (${this.conflict.nRemote} Pokémon${this.conflict.remote.saved ? ', du ' + new Date(this.conflict.remote.saved).toLocaleDateString('fr-FR') : ''})</button>
+        <button class="row" id="sync-local">⬆ Garder celle du téléphone (${this.conflict.nLocal} Pokémon) et l'envoyer</button>`
+      : `<p class="hint">✓ Connecté à <b>${esc(this.cfg.owner)}/${esc(this.cfg.repo)}</b>${last ? ' · dernière sauvegarde ' + new Date(last).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</p>
+        ${this.err ? `<p class="hint warn">${esc(this.err)}</p>` : ''}
+        <button class="row" id="sync-now">↻ Sauvegarder maintenant</button>
+        <button class="row" id="sync-off">Déconnecter ce téléphone</button>`;
+  },
+};
+let localSaved = null;
+const currentDoc = () => ({ collection: col, format: fmt, prefs, saved: localSaved });
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'sync-form') return;
+  e.preventDefault(); const f = new FormData(e.target);
+  Sync.connect(f.get('owner'), f.get('repo'), f.get('token'));
+});
+document.addEventListener('click', e => {
+  if (e.target.id === 'sync-now') { Sync.err = null; Sync.run(() => Sync.pushAll()).then(() => toast(Sync.err || 'Sauvegardé sur GitHub')); }
+  if (e.target.id === 'sync-off') Sync.disconnect();
+  if (e.target.id === 'sync-remote') Sync.choose(true);
+  if (e.target.id === 'sync-local') Sync.choose(false);
+});
+
 let saveT, saving = Promise.resolve();
 function save() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
-    const doc = { collection: col, format: fmt, prefs };
+    localSaved = new Date().toISOString();
+    const doc = currentDoc();
     saving = saving.then(() => Store.save(doc)).then(() => setOffline(false)).catch(() => setOffline(true));
+    Sync.pushCollection(doc);
   }, 250);
 }
 function setOffline(off) {
@@ -611,7 +764,7 @@ document.addEventListener('click', e => {
   if (tab) {
     const v = tab.dataset.tab;
     if (v === 'hunt') return hunt();
-    if (v === 'menu') { renderFormat(); return showSheet('#menu'); }
+    if (v === 'menu') { renderFormat(); Sync.render(); return showSheet('#menu'); }
     return setView(v);
   }
   const slot = t.closest('.slot[data-n]');
@@ -685,11 +838,14 @@ $('#file-import').onchange = async e => {
   const d = await Store.init();
   col = d.collection || {}; fmt = { ...fmt, ...(d.format || {}) }; prefs = { ...prefs, ...(d.prefs || {}) };
   pick.lang = prefs.lang || 'fr';
+  localSaved = d.saved || null;
   $('#mode-info').textContent = Store.mode === 'server' ? 'Connecté au PC · même collection' : 'Autonome · collection gardée dans ce téléphone';
   if (Store.mode === 'local') document.querySelectorAll('.pc-only').forEach(a => a.hidden = true);
   // appli installable et utilisable hors ligne (seulement en https, donc pas via le PC)
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   document.body.classList.add('binder-mode');
   renderStats(); renderBinder(); updatePager();
+  Sync.load(); Sync.render();
+  if (Sync.on) Sync.reconcile(false).catch(e => Sync.fail(e));
 })();
 }
