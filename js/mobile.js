@@ -918,7 +918,19 @@ $('#file-import').onchange = async e => {
   $('#mode-info').textContent = Store.mode === 'server' ? 'Connecté au PC · même collection' : 'Autonome · collection gardée dans ce navigateur';
   if (Store.mode === 'local') document.querySelectorAll('.pc-only').forEach(a => a.hidden = true);
   // appli installable et utilisable hors ligne (seulement en https, donc pas via le PC)
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Une nouvelle version publiée est chargée au prochain lancement de l'appli, sans rien vider à la main.
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const hadSW = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadSW || reloaded || document.body.classList.contains('sheet-open')) return; // pas en pleine saisie
+      reloaded = true; location.reload();
+    });
+  }
   document.body.classList.add('binder-mode');
   applyFade();
   renderStats(); renderBinder(); updatePager();
