@@ -213,8 +213,11 @@ body.sheet-open { overflow: hidden; }
 /* =====================================================================
    Ordinateur et grands écrans (≥ 900 px) : le téléphone n'est pas concerné
    ===================================================================== */
+#page-slider { display: none; }
 @media (min-width: 900px) {
   body { padding: 0 0 30px; }
+  #page-slider { display: block; width: 70%; margin: 6px auto 8px; accent-color: var(--citron); height: 28px; cursor: grab; }
+  #page-slider:active { cursor: grabbing; }
   .top, .gens, .tools, main { max-width: 1400px; margin-left: auto; margin-right: auto; }
   .top { padding: 18px 28px 10px; gap: 16px; padding-right: 520px; position: relative; }
   .top .logo { height: 54px; }
@@ -238,7 +241,7 @@ body.sheet-open { overflow: hidden; }
   .seg { margin-left: auto; min-width: 360px; }
   /* classeur ouvert : deux pages côte à côte, taille calée sur la hauteur de l'écran */
   .binder-view { margin: 0 auto; padding: 22px 22px 8px; border-radius: 26px;
-    max-width: min(calc(100% - 56px), calc(2 * var(--cols, 3) * ((100vh - 390px) / var(--rows, 3)) * 0.716 + 2 * var(--cols, 3) * 6px + 110px));
+    max-width: min(calc(100% - 56px), calc(2 * var(--cols, 3) * ((100vh - 430px) / var(--rows, 3)) * 0.716 + 2 * var(--cols, 3) * 6px + 110px));
     background: repeating-linear-gradient(45deg, #ffffff04 0 2px, transparent 2px 4px), linear-gradient(160deg, #1d1d1f, #111113);
     box-shadow: 0 30px 60px #000a, inset 0 0 0 1px #ffffff0d; }
   .page { flex: 0 0 50%; scroll-snap-align: start; padding: 0 8px; }

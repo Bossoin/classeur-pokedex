@@ -426,6 +426,9 @@ function updatePager() {
     const a = Math.max(1, i - offset() + 1), b = Math.min(n, i - offset() + 2);
     $('#pageno').textContent = `${a === b ? 'page ' + a : `pages ${a}–${b}`} / ${n}`;
     $('#prev').disabled = i === 0; $('#next').disabled = i + 2 >= n + offset();
+    const sl = $('#page-slider');
+    sl.max = Math.ceil((n + offset()) / 2) - 1;
+    if (!sliding) sl.value = i / 2;
     return;
   }
   $('#pageno').textContent = `page ${state.page + 1} / ${n}`;
@@ -440,6 +443,10 @@ $('#pages').addEventListener('scroll', () => {
   }, 60);
 }, { passive: true });
 WIDE.addEventListener('change', () => renderBinder());
+// sur PC : barre à cliquer-glisser pour parcourir le classeur (une position = une double page)
+let sliding = false;
+$('#page-slider').addEventListener('input', e => { sliding = true; goPage(Math.max(0, +e.target.value * 2 - offset()), false); });
+$('#page-slider').addEventListener('change', () => { sliding = false; updatePager(); });
 function goToNumber(n) {
   closeSheets();
   if (state.q) { state.q = ''; $('#search').value = ''; }
