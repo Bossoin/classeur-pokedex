@@ -258,7 +258,7 @@ const Sync = {
       box.innerHTML = `<p class="hint">Ta collection et tes photos sont copiées automatiquement dans un dépôt GitHub <b>privé</b> à toi. Sur un nouveau téléphone, reconnecte-toi ici pour tout retrouver.</p>
         <form class="manual" id="sync-form">
           <div class="mgrid">
-            <label>Compte GitHub<input name="owner" value="${esc(c.owner || 'Bossoin')}" autocomplete="off" autocapitalize="off" required></label>
+            <label>Compte GitHub<input name="owner" value="${esc(c.owner || '')}" placeholder="ton-pseudo-github" autocomplete="off" autocapitalize="off" required></label>
             <label>Dépôt privé<input name="repo" value="${esc(c.repo || 'classeur-pokedex-donnees')}" autocomplete="off" autocapitalize="off" required></label>
           </div>
           <label>Clé d'accès (commence par github_pat_)<input name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
